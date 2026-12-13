@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10243a">
+<title>USB Camera IP & Recording Dashboard</title>
+<style>
+:root{--bg:#f2f5f9;--card:#fff;--ink:#172b42;--muted:#66788d;--blue:#1769aa;--teal:#0e9b91;--line:#dce4ed;--good:#16834a;--bad:#c13b3b;--shadow:0 8px 26px rgba(22,45,70,.07)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,Arial,sans-serif}
+header{background:linear-gradient(120deg,#10243a,#174c70);color:#fff;padding:22px max(18px,calc((100% - 1180px)/2));}
+.head{display:flex;justify-content:space-between;gap:15px;align-items:center;flex-wrap:wrap}.brand{font-size:21px;font-weight:800;letter-spacing:.2px}.sub{color:#c8d8e7;font-size:13px}.pill{border:1px solid #ffffff55;border-radius:30px;padding:6px 11px;font-size:12px}
+main{max-width:1180px;margin:22px auto;padding:0 16px 35px}.notice{background:#fff8e8;border:1px solid #f0d9a8;color:#77551c;padding:13px 15px;border-radius:12px;margin-bottom:17px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin-bottom:16px}.stat,.panel{background:var(--card);border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow)}
+.stat{padding:15px}.stat small{color:var(--muted);display:block}.stat strong{display:block;font-size:18px;margin-top:5px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#9aa9b8;margin-right:6px}.dot.good{background:#19a45c}.dot.bad{background:#d14c4c}
+.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,.85fr);gap:16px}.panel{padding:17px;margin-bottom:16px}.panel h2{font-size:17px;margin:0 0 13px}.panel h3{font-size:14px;margin:16px 0 8px}.muted{color:var(--muted);font-size:13px}
+.preview{background:#091521;border-radius:12px;overflow:hidden;min-height:240px;display:flex;align-items:center;justify-content:center;position:relative}
+video,img#streamImage,img#networkStreamImage{display:none;width:100%;max-height:520px;object-fit:contain;background:#091521}.placeholder{color:#b9c9d7;text-align:center;padding:30px}.placeholder .cam{font-size:42px;display:block;margin-bottom:8px}
+.controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+button,.button{border:0;border-radius:9px;padding:10px 14px;background:var(--blue);color:white;font-weight:700;cursor:pointer;font-size:13px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+button.secondary,.button.secondary{background:#eaf0f6;color:#29435d}button.teal{background:var(--teal)}button.danger{background:#b83b3b}button:disabled{opacity:.45;cursor:not-allowed}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:11px}label{font-size:12px;font-weight:700;color:#50647a;display:block;margin-bottom:5px}input,select{width:100%;border:1px solid #cdd8e3;border-radius:8px;padding:10px 11px;font:inherit;color:var(--ink);background:#fff;min-width:0}input:focus,select:focus{outline:2px solid #a9d4f4;border-color:var(--blue)}
+.field{min-width:0}.full{grid-column:1/-1}.statusline{padding:10px 12px;border-radius:9px;background:#f1f5f8;font-size:13px;margin-top:10px;overflow-wrap:anywhere}
+.list{padding-left:18px;color:var(--muted);font-size:13px}.list li{margin:6px 0}.bar{height:8px;border-radius:10px;background:#e8eef4;overflow:hidden}.bar>span{display:block;height:100%;background:var(--teal);width:0}
+.preview:fullscreen{height:100%;border-radius:0}.preview:fullscreen video{width:100%;height:100%;max-height:none}
+footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
+@media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}}
+@media(max-width:480px){main{padding:0 10px 25px}.panel{padding:13px}.formgrid{grid-template-columns:1fr}.full{grid-column:auto}.stat strong{font-size:16px}}
+/* Phone landscape / CCTV viewing layout */
+@media screen and (orientation:landscape) and (max-height:600px){
+ header{padding:9px 16px}.brand{font-size:17px}.sub{font-size:11px}
+ main{max-width:none;margin:8px auto;padding:0 10px 12px}
+ .notice{padding:7px 10px;margin-bottom:8px;font-size:11px}
+ .grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:8px}
+ .stat{padding:7px 9px}.stat small{font-size:10px}.stat strong{font-size:13px;margin-top:1px}
+ .layout{grid-template-columns:minmax(0,1.7fr) minmax(230px,.8fr);gap:9px}
+ .panel{padding:10px;margin-bottom:9px}.panel h2{font-size:14px;margin-bottom:7px}
+ .preview{min-height:0;height:calc(100vh - 205px)}
+ .preview video,.preview img{width:100%;height:100%;max-height:none;object-fit:contain}
+ .controls{gap:6px;margin-top:7px}.controls button,.controls .button{padding:8px 10px;font-size:11px}
+ .statusline{padding:7px 9px;font-size:11px}
+}
+@media screen and (orientation:landscape) and (max-height:600px) and (max-width:700px){
+ .layout{grid-template-columns:minmax(0,1.45fr) minmax(190px,.85fr)}
+ .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .stat strong{font-size:11px}
+}
+</style>
+</head>
+<body>
+<header><div class="head"><div><div class="brand">◉ USB CAMERA CONTROL</div><div class="sub">IP Setup · Live Preview · Local Recording · Cloud Backup Assistant</div></div><span class="pill">TX20 Pro Android TV Box</span></div></header>
+<main>
+<div class="notice"><b>Important:</b> A normal USB webcam does not have its own IP address. This dashboard can preview/record a USB camera if the Android browser exposes it. The IP address belongs to the TX20 Pro (host device). This page cannot change Android network settings. Google Drive auto upload needs the Apps Script setup.</div>
+<section class="grid">
+ <div class="stat"><small><span class="dot" id="camDot"></span>USB Camera</small><strong id="camStatus">Not connected</strong></div>
+ <div class="stat"><small><span class="dot" id="recDot"></span>Recording</small><strong id="recStatus">Stopped</strong></div>
+ <div class="stat"><small><span class="dot" id="netDot"></span>Stream URL</small><strong id="netStatus">Not tested</strong></div>
+ <div class="stat"><small>Recording time</small><strong id="duration">00:00:00</strong></div>
+</section>
+<div class="layout">
+<div>
+ <section class="panel">
+  <h2>Live Camera Preview</h2>
+  <div class="preview" id="cameraPreview"><video id="cameraVideo" autoplay muted playsinline></video><img id="streamImage" alt="Network camera stream"><div class="placeholder" id="placeholder"><span class="cam">📷</span><b>Camera preview is inactive</b><div class="muted">Connect the USB webcam, then select Start Camera.</div></div></div>
+  <div class="controls"><button id="startCamera">▶ Start Camera</button><button class="secondary" id="stopCamera" disabled>Stop Camera</button><button class="secondary" id="fullScreen" disabled>⛶ Full Screen</button><button class="teal" id="startRec" disabled>● Start Recording</button><button class="danger" id="stopRec" disabled>■ Stop Recording</button><button id="playBack">⏵ Play Back</button></div>
+  <div class="statusline" id="cameraMessage">Ready. Camera access requires browser permission and HTTPS or localhost.</div>
+ </section>
+ <section class="panel" id="playPanel" hidden>
+  <h2>Play Back</h2>
+  <div class="formgrid"><div class="field"><label>Date</label><input type="date" id="playDate"></div></div>
+  <div class="controls"><button id="showList">Show Recordings</button><a class="button secondary" href="https://drive.google.com/drive/folders/1ZObjyM77jDdi9uJ5d1a0IGPj1a0dS7AJ" target="_blank" rel="noopener">Open Drive Folder</a></div>
+  <div class="statusline" id="playMessage">Choose a date, then select Show Recordings.</div>
+  <video id="playVideo" controls playsinline style="margin-top:10px;border-radius:12px"></video>
+  <div id="playList" style="max-height:300px;overflow:auto;margin-top:10px"></div>
+ </section>
+ <section class="panel">
+  <h2>IP / Network Stream Configuration</h2>
+  <p class="muted">Set a reserved/static IP for the TX20 Pro in Android Settings → Network & Internet → Wi‑Fi/Ethernet → IP settings (menu names may differ). Values below are a planning/reference profile only.</p>
+  <div class="formgrid">
+   <div class="field"><label>Host IP Address</label><input id="ip" value="192.168.1.150" placeholder="192.168.1.150"></div>
+   <div class="field"><label>Subnet Mask</label><input id="mask" value="255.255.255.0"></div>
+   <div class="field"><label>Gateway</label><input id="gateway" value="192.168.1.1"></div>
+   <div class="field"><label>DNS</label><input id="dns" value="1.1.1.1"></div>
+   <div class="field"><label>Stream Port</label><input id="port" type="number" min="1" max="65535" value="8080"></div>
+   <div class="field"><label>Stream Path</label><input id="path" value="/video"></div>
+   <div class="field full"><label>Stream URL (enter the URL provided by your camera server app)</label><input id="streamUrl" value="http://192.168.1.150:8080/video" placeholder="http://192.168.1.150:8080/video"></div>
+  </div>
+  <div class="controls"><button id="saveNetwork">Save Profile</button><button class="secondary" id="makeUrl">Build URL</button><button class="teal" id="testStream">Test Stream</button></div>
+  <div class="statusline" id="networkMessage">Profile has not been saved. Saving stores these values in this browser only; it does not alter Android IP settings.</div>
+ </section>
+ <section class="panel">
+  <h2>Network Stream Preview</h2>
+  <p class="muted">For MJPEG streams, the URL may display below. Many camera apps use a different path or authentication. A browser may block HTTP streams on an HTTPS page (mixed content).</p>
+  <div class="preview" style="min-height:170px"><img id="networkStreamImage" alt="Network stream preview"><div class="placeholder" id="streamPlaceholder"><span class="cam">🌐</span><b>Waiting for stream URL</b><div class="muted">Enter the URL from your USB-camera server app.</div></div></div>
+  <div class="statusline" id="streamMessage">No network stream loaded.</div>
+ </section>
+</div>
+<div>
+ <section class="panel">
+  <h2>Recording Library</h2>
+  <div class="statusline"><b id="recordingName">No recording yet</b><div class="muted" id="recordingInfo">Recorded clips are created on this device/browser session.</div></div>
+  <div class="controls"><a class="button secondary" id="downloadRecording" href="#" download="usb-camera-recording.mp4" aria-disabled="true" style="pointer-events:none;opacity:.5">⬇ Download clip</a></div>
+  <h3>Recording storage</h3><div class="muted">A new file is saved every 5 minutes. Google Drive upload is automatic once set up below. TeraBox upload is manual.</div>
+ </section>
+ <section class="panel">
+  <h2>Live Stream (VDO.Ninja)</h2>
+  <p class="muted">Start Live opens a second window. Keep it and this page open. Anyone with the view link can watch.</p>
+  <div class="field"><label>View link</label><input id="viewLink" readonly></div>
+  <div class="controls"><button id="startLive">📡 Start Live</button><button class="secondary" id="copyView">Copy View Link</button></div>
+  <div class="statusline" id="liveMessage">Internet is required. To stop streaming, close the live window.</div>
+ </section>
+ <section class="panel">
+  <h2>Auto Upload to Google Drive</h2>
+  <p class="muted">Recording is in SD (640×480) and split into 5-minute files. Each one uploads through your own Google Apps Script.</p>
+  <div class="field"><label>Apps Script Web App URL</label><input id="driveUrl" value="https://script.google.com/macros/s/AKfycbyS9GggFL1IEl_BdkIIYIwuhjoWQxLXL2JsTTaUaWyzRzaug_X7n0Yz59vMX1CBdqSnpg/exec" placeholder="https://script.google.com/macros/s/…/exec"></div>
+  <div class="field" style="margin-top:10px"><label>Secret key (same as in the script)</label><input id="driveKey" type="password" autocomplete="off"></div>
+  <label style="margin-top:10px"><input type="checkbox" id="autoSave" checked style="width:auto;margin-right:7px">Also save every file to this device</label>
+  <div class="controls"><button id="testDrive">Test Drive Connection</button></div>
+  <div class="statusline" id="driveMessage">Auto upload is off until the URL and key are entered.</div>
+ </section>
+ <section class="panel">
+  <h2>Cloud Backup Assistant</h2>
+  <div class="field"><label>Cloud provider</label><select id="cloudProvider"><option>Google Drive</option><option>TeraBox</option><option>Other</option></select></div>
+  <div class="field" style="margin-top:10px"><label>Cloud folder / website URL (optional)</label><input id="cloudUrl" placeholder="Paste folder or website URL"></div>
+  <div class="controls"><button id="openCloud">Open Cloud Service</button><button class="secondary" id="pickFile">Choose Recording</button><input id="cloudFile" type="file" accept="video/*" hidden></div>
+  <div class="statusline" id="cloudMessage">Manual backup: download a recording, open your cloud service, and upload the file. Direct automatic upload needs a secure API/OAuth integration or a compatible Android app.</div>
+ </section>
+ <section class="panel">
+  <h2>TX20 Pro Setup Checklist</h2>
+  <ul class="list">
+   <li>Connect the USB webcam to a USB host port. Use a powered USB hub if the camera needs more power.</li>
+   <li>Install a USB-camera/IP-webcam server app that supports your Android version and camera.</li>
+   <li>Grant camera and microphone permissions; keep the app running for continuous streaming.</li>
+   <li>Reserve the TX20 Pro IP in the router (recommended) or configure a static IP in Android settings.</li>
+   <li>Use the server app's exact stream URL and test it from another device on the same Wi‑Fi.</li>
+   <li>For 24/7 recording, use a dedicated recorder/server. This browser page is not designed for unattended background recording.</li>
+  </ul>
+ </section>
+</div>
+</div>
+<footer>USB Camera Dashboard · Runs locally in your browser · The Drive secret key is stored only in this browser</footer>
+</main>
+<script>
+(() => {
+ const $ = id => document.getElementById(id);
+ let media=null, recorder=null, chunks=[], startedAt=0, timer=null, lastBlob=null;
+ const setDot=(id,ok)=>$(id).className='dot '+(ok?'good':'bad');
+ const fmt=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return [h,m,x].map(n=>String(n).padStart(2,'0')).join(':')};
+ function showCameraMessage(t){$('cameraMessage').textContent=t}
+ function showNetworkMessage(t){$('networkMessage').textContent=t}
+ function setCameraActive(on){$('camStatus').textContent=on?'Connected':'Not connected';setDot('camDot',on);$('startCamera').disabled=on;$('stopCamera').disabled=!on;$('fullScreen').disabled=!on;$('startRec').disabled=!on||!window.MediaRecorder;$('placeholder').style.display=on?'none':'block';$('cameraVideo').style.display=on?'block':'none'}
+ async function startCamera(){
+  if(!navigator.mediaDevices?.getUserMedia){showCameraMessage('This browser does not provide camera access. Try a supported Android browser, allow camera permission, and open this page over HTTPS or localhost.');return}
+  try{const video={width:{ideal:640},height:{ideal:480},frameRate:{ideal:20,max:25}};try{media=await navigator.mediaDevices.getUserMedia({video,audio:true})}catch(err){media=await navigator.mediaDevices.getUserMedia({video})}$('cameraVideo').srcObject=media;await $('cameraVideo').play();setCameraActive(true);media.getVideoTracks()[0].onended=()=>{stopCamera();showCameraMessage('Camera disconnected. Check the USB cable, then select Start Camera.')};showCameraMessage((media.getAudioTracks().length?'':'No microphone available, so recordings will have no sound. ')+'Camera connected. If the preview is black, check USB OTG/host support and Android camera permission.')}
+  catch(e){setCameraActive(false);showCameraMessage('Camera could not start: '+e.name+' — '+e.message+'. Check USB camera compatibility, browser permission, HTTPS, and whether another app is using the camera.')}
+ }
+ function stopCamera(){if(recorder&&recorder.state!=='inactive')stopRecording();if(media)media.getTracks().forEach(t=>t.stop());media=null;$('cameraVideo').srcObject=null;setCameraActive(false);showCameraMessage('Camera stopped.')}
+ const SEGMENT_MS=5*60*1000, MAX_UPLOAD=35*1048576, MAX_QUEUE=8;
+ let segStart=0, queue=[], uploading=false, wakeLock=null, recording=false;
+ const pad=n=>String(n).padStart(2,'0');
+ const stamp=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
+ function pickMime(){
+  const a=media.getAudioTracks().length;
+  return [a?'video/mp4;codecs=avc1.42E01E,mp4a.40.2':'video/mp4;codecs=avc1.42E01E',a?'video/webm;codecs=vp8,opus':'video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+ }
+ function newSegment(){
+  const mime=pickMime(), parts=[], began=new Date();
+  const rec=new MediaRecorder(media,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:400000,audioBitsPerSecond:48000});
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
+  rec.onstop=()=>saveSegment(new Blob(parts,{type:(rec.mimeType||mime||'video/webm').split(';')[0]}),began);
+  rec.start(1000);segStart=Date.now();return rec;
+ }
+ function downloadBlob(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+ function saveSegment(blob,began){
+  if(!blob.size)return;
+  const name='usb-camera-'+stamp(began)+(blob.type==='video/mp4'?'.mp4':'.webm');
+  const link=$('downloadRecording'),old=link.getAttribute('href');if(old.startsWith('blob:'))URL.revokeObjectURL(old);
+  link.href=URL.createObjectURL(blob);link.download=name;link.removeAttribute('aria-disabled');link.style.pointerEvents='auto';link.style.opacity='1';
+  $('recordingName').textContent=name;$('recordingInfo').textContent=(blob.size/1048576).toFixed(2)+' MB · '+began.toLocaleString();
+  if($('autoSave').checked)downloadBlob(blob,name);
+  if(!driveReady())return;
+  if(blob.size>MAX_UPLOAD){if(!$('autoSave').checked)downloadBlob(blob,name);driveMsg(name+' is too large to upload, so it was saved to this device.');return}
+  queue.push({name,blob});
+  if(queue.length>MAX_QUEUE){const x=queue.splice(uploading?1:0,1)[0];if(!$('autoSave').checked)downloadBlob(x.blob,x.name)}
+  pump();
+ }
+ const driveReady=()=>$('driveUrl').value.trim().startsWith('https://script.google.com/')&&$('driveKey').value!=='';
+ const driveMsg=t=>$('driveMessage').textContent=t;
+ async function callDrive(body){
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),240000);
+  try{const r=await fetch($('driveUrl').value.trim(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:$('driveKey').value,...body}),signal:ctl.signal});
+   const j=await r.json();if(!j.ok)throw new Error(j.error||'Upload refused');return j}
+  finally{clearTimeout(t)}
+ }
+ const toBase64=blob=>new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result.slice(f.result.indexOf('base64,')+7));f.onerror=()=>no(f.error);f.readAsDataURL(blob)});
+ async function pump(){
+  if(uploading||!queue.length||!driveReady())return;
+  uploading=true;const item=queue[0];let done=false;
+  try{driveMsg('Uploading '+item.name+'…');await callDrive({name:item.name,mime:item.blob.type,data:await toBase64(item.blob)});
+   queue.shift();done=true;driveMsg('Uploaded '+item.name+' at '+new Date().toLocaleTimeString()+'. Waiting: '+queue.length)}
+  catch(e){driveMsg('Upload failed ('+e.message+'). Will retry in 1 minute. Waiting: '+queue.length)}
+  uploading=false;if(done)pump();
+ }
+ async function testDrive(){
+  if(!driveReady()){driveMsg('Enter the Web App URL (https://script.google.com/…/exec) and the secret key.');return}
+  driveMsg('Testing…');
+  try{const j=await callDrive({test:true});driveMsg('Connected. Files will go to folder: '+j.folder);pump()}
+  catch(e){driveMsg('Connection failed: '+e.message+'. Check the URL, the key, and that access is set to “Anyone”.')}
+ }
+ async function keepAwake(){try{wakeLock=await navigator.wakeLock?.request('screen')}catch(e){}}
+ function startRecording(){
+  if(!media)return;
+  if(!window.MediaRecorder){showCameraMessage('MediaRecorder is not supported in this browser.');return}
+  try{recorder=newSegment();recording=true;startedAt=Date.now();$('recStatus').textContent='Recording';setDot('recDot',true);$('startRec').disabled=true;$('stopRec').disabled=false;
+   timer=setInterval(()=>{$('duration').textContent=fmt(Math.floor((Date.now()-startedAt)/1000));
+    if(Date.now()-segStart>=SEGMENT_MS){const old=recorder;try{recorder=newSegment();if(old.state!=='inactive')old.stop()}catch(e){showCameraMessage('Could not start the next file: '+e.message)}}},500);
+   keepAwake();showCameraMessage('Recording. A file is saved every 5 minutes. Keep this tab open and on screen.')}
+  catch(e){showCameraMessage('Recording failed: '+e.message)}
+ }
+ function stopRecording(){recording=false;clearInterval(timer);if(recorder&&recorder.state!=='inactive')recorder.stop();wakeLock?.release().catch(()=>{});wakeLock=null;$('recStatus').textContent='Stopped';setDot('recDot',false);$('startRec').disabled=!media;$('stopRec').disabled=true}
+ function loadDrive(){try{const p=JSON.parse(localStorage.getItem('usbCamDrive')||'{}');if(p.url)$('driveUrl').value=p.url;if(p.key)$('driveKey').value=p.key;if('save' in p)$('autoSave').checked=p.save}catch(e){}}
+ function storeDrive(){try{localStorage.setItem('usbCamDrive',JSON.stringify({url:$('driveUrl').value.trim(),key:$('driveKey').value,save:$('autoSave').checked}))}catch(e){}}
+ ['driveUrl','driveKey','autoSave'].forEach(id=>$(id).addEventListener('change',storeDrive));
+ $('testDrive').addEventListener('click',testDrive);setInterval(pump,60000);
+ document.addEventListener('visibilitychange',()=>{if(recording&&document.visibilityState==='visible')keepAwake()});
+ window.addEventListener('beforeunload',e=>{if(recording||queue.length){e.preventDefault();e.returnValue=''}});
+ function setupLive(){
+  let id='';try{id=localStorage.getItem('usbCamLiveId')||''}catch(e){}
+  if(!id){id='cam_'+Array.from(crypto.getRandomValues(new Uint8Array(8)),b=>b.toString(16).padStart(2,'0')).join('');try{localStorage.setItem('usbCamLiveId',id)}catch(e){}}
+  $('viewLink').value='https://vdo.ninja/?view='+id;
+  $('startLive').addEventListener('click',()=>{const w=window.open('https://vdo.ninja/?push='+id+'&webcam&autostart','usbCamLive','width=800,height=600');$('liveMessage').textContent=w?'Live window opened. Allow camera access there.':'The browser blocked the window. Allow pop-ups and try again.'});
+  $('copyView').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('viewLink').value);$('liveMessage').textContent='View link copied.'}catch(e){$('viewLink').select();$('liveMessage').textContent='Press Ctrl+C or long-press to copy the selected link.'}});
+ }
+ let playItems=[], playUrl='', playToken=0;
+ const playMsg=t=>$('playMessage').textContent=t;
+ async function showList(){
+  if(!driveReady()){playMsg('Enter the secret key in “Auto Upload to Google Drive” first.');return}
+  const date=$('playDate').value;if(!date){playMsg('Choose a date.');return}
+  playMsg('Loading list…');$('playList').textContent='';playItems=[];
+  try{const j=await callDrive({list:date});if(!j.files)throw new Error('Update the Apps Script and deploy a new version');
+   playItems=j.files;
+   playItems.forEach((f,i)=>{const b=document.createElement('button'),m=f.name.match(/_(\d\d)-(\d\d)-(\d\d)\./);b.className='secondary';b.style.cssText='width:100%;justify-content:space-between;margin-bottom:6px';
+    const t=document.createElement('span'),z=document.createElement('span');t.textContent=(i+1)+'.  '+(m?m[1]+':'+m[2]+':'+m[3]:f.name);z.textContent=(f.size/1048576).toFixed(1)+' MB';b.append(t,z);b.onclick=()=>playFile(i);$('playList').appendChild(b)});
+   playMsg(playItems.length?playItems.length+' recordings. Select a time to play.':'No recordings on this date.')}
+  catch(e){playMsg('Could not load: '+e.message)}
+ }
+ async function playFile(i){
+  const f=playItems[i],token=++playToken;if(!f)return;
+  [...$('playList').children].forEach((b,n)=>b.className=n===i?'teal':'secondary');playMsg('Loading '+f.name+'…');
+  try{const j=await callDrive({play:f.name});if(!j.data)throw new Error('Update the Apps Script and deploy a new version');
+   const blob=await (await fetch('data:'+j.mime+';base64,'+j.data)).blob();if(token!==playToken)return;
+   if(playUrl)URL.revokeObjectURL(playUrl);playUrl=URL.createObjectURL(blob);const v=$('playVideo');v.src=playUrl;v.style.display='block';playMsg('Playing '+f.name);v.play().catch(()=>{})}
+  catch(e){if(token===playToken)playMsg('Could not play: '+e.message)}
+ }
+ $('playBack').addEventListener('click',()=>{const p=$('playPanel');p.hidden=!p.hidden;if(p.hidden){$('playVideo').pause();return}if(!$('playDate').value)$('playDate').value=stamp(new Date()).slice(0,10);p.scrollIntoView({behavior:'smooth'});if(driveReady())showList()});
+ $('showList').addEventListener('click',showList);
+ $('playVideo').addEventListener('ended',()=>{const i=playItems.findIndex(f=>$('playMessage').textContent==='Playing '+f.name);if(i>=0&&i+1<playItems.length)playFile(i+1)});
+ function buildUrl(){const url='http://'+$('ip').value.trim()+':'+$('port').value.trim()+($('path').value.startsWith('/')?$('path').value:'/'+$('path').value);$('streamUrl').value=url;showNetworkMessage('URL built: '+url+' (confirm this exact URL in your camera server app).')}
+ function saveProfile(){const p={};['ip','mask','gateway','dns','port','path','streamUrl','cloudProvider','cloudUrl'].forEach(k=>p[k]=$(k).value);localStorage.setItem('usbCamProfile',JSON.stringify(p));showNetworkMessage('Profile saved in this browser. Android network settings were not changed.')}
+ function loadProfile(){try{const p=JSON.parse(localStorage.getItem('usbCamProfile')||'{}');Object.keys(p).forEach(k=>{if($(k))$(k).value=p[k]})}catch(e){}}
+ async function testStream(){
+  const url=$('streamUrl').value.trim();if(!url){showNetworkMessage('Enter a stream URL first.');return}
+  $('netStatus').textContent='Testing…';setDot('netDot',false);$('streamMessage').textContent='Trying to load stream…';
+  // An image probe is useful for MJPEG endpoints. It cannot validate every HLS/RTSP/secured stream.
+  const img=$('networkStreamImage');const ph=$('streamPlaceholder');img.onload=()=>{img.style.display='block';ph.style.display='none';$('netStatus').textContent='Image stream loaded';setDot('netDot',true);$('streamMessage').textContent='Stream image loaded. This is usually an MJPEG-compatible endpoint.'};
+  img.onerror=()=>{$('netStatus').textContent='Not verified';setDot('netDot',false);$('streamMessage').textContent='Could not load as an image/MJPEG stream. URL may be wrong, require login, use HTTPS restrictions, or be RTSP/HLS instead. Try opening the URL directly in a compatible player.';img.style.display='none';ph.style.display='block'};
+  img.src=url+(url.includes('?')?'&':'?')+'_ts='+Date.now();
+ }
+ $('startCamera').addEventListener('click',startCamera);$('stopCamera').addEventListener('click',stopCamera);
+ $('fullScreen').addEventListener('click',async()=>{const el=$('cameraPreview');try{if(!document.fullscreenElement){await el.requestFullscreen();if(screen.orientation?.lock){try{await screen.orientation.lock('landscape')}catch(e){}}}else{await document.exitFullscreen();if(screen.orientation?.unlock)screen.orientation.unlock()}}catch(e){showCameraMessage('Full Screen is unavailable in this browser. Try the browser menu → Full screen, then rotate the phone sideways.')}});$('startRec').addEventListener('click',startRecording);$('stopRec').addEventListener('click',stopRecording);$('saveNetwork').addEventListener('click',saveProfile);$('makeUrl').addEventListener('click',buildUrl);$('testStream').addEventListener('click',testStream);
+ $('openCloud').addEventListener('click',()=>{let u=$('cloudUrl').value.trim();if(!u&&$('cloudProvider').value==='Other'){$('cloudMessage').textContent='Paste your cloud website URL first.';return}if(!u)u=$('cloudProvider').value==='Google Drive'?'https://drive.google.com/': 'https://www.terabox.com/';window.open(u,'_blank','noopener');});
+ $('pickFile').addEventListener('click',()=>$('cloudFile').click());$('cloudFile').addEventListener('change',e=>{const f=e.target.files[0];if(f)$('cloudMessage').textContent='Selected: '+f.name+' ('+(f.size/1048576).toFixed(2)+' MB). This page cannot upload it automatically; use the cloud website/app.'});
+ setupLive();loadProfile();loadDrive();setCameraActive(false);setDot('recDot',false);setDot('netDot',false);
+ if(!window.isSecureContext)showCameraMessage('This page is not in a secure context. Camera access may be blocked. Host it on HTTPS or use localhost where supported.');
+})();
+</script>
+</body>
+</html>
