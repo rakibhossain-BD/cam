@@ -107,9 +107,9 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
   <h2>Motion Detection</h2>
   <p class="muted">In Motion Detector mode, recording starts when something moves and stops after 30 seconds of stillness.</p>
   <div class="field"><label>Sensitivity</label><select id="mdLevel"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></div>
-  <div class="field" style="margin-top:10px"><label>WhatsApp number (with country code)</label><input id="mdPhone" placeholder="+8801XXXXXXXXX"></div>
-  <div class="field" style="margin-top:10px"><label>CallMeBot API key</label><input id="mdKey" type="password" autocomplete="off"></div>
-  <div class="controls"><button id="mdTest">Send Test Message</button></div>
+  <div class="field" style="margin-top:10px"><label>Telegram bot token (from @BotFather)</label><input id="tgToken" type="password" autocomplete="off"></div>
+  <div class="field" style="margin-top:10px"><label>Telegram chat ID</label><input id="tgChat" inputmode="numeric" placeholder="Select Find Chat ID"></div>
+  <div class="controls"><button class="secondary" id="tgFind">Find Chat ID</button><button id="mdTest">Send Test Message</button></div>
   <div class="statusline" id="mdMsg">Motion Detector is off.</div>
  </section>
  <section class="panel">
@@ -288,7 +288,7 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
  // These two flags stop the Android app from adding its own copy of the same controls.
  window.__rakibMotion=true;
  const MW=64,MH=48,QUIET_MS=30000,ALERT_GAP=5*60*1000,LEVELS={low:0.08,medium:0.035,high:0.015};
- const cfg={on:false,level:'medium',phone:'',key:''};
+ const cfg={on:false,level:'medium',token:'',chat:''};
  try{Object.assign(cfg,JSON.parse(localStorage.getItem('rakibCamMotion')||'{}'))}catch(e){}
  const saveCfg=()=>{try{localStorage.setItem('rakibCamMotion',JSON.stringify(cfg))}catch(e){}};
  const isContinuous=()=>{try{return localStorage.getItem('rakibCamRec')==='1'}catch(e){return false}};
@@ -317,15 +317,47 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
  $('stopRec').addEventListener('click',e=>{if(e.isTrusted){cfg.on=false;saveCfg();setContinuous(false);paintModes()}});
  $('stopCamera').addEventListener('click',()=>{cfg.on=false;saveCfg();setContinuous(false);paintModes();mdMsg('Motion Detector is off.')});
 
- $('mdLevel').value=cfg.level;$('mdPhone').value=cfg.phone;$('mdKey').value=cfg.key;
- ['mdLevel','mdPhone','mdKey'].forEach(id=>$(id).addEventListener('change',()=>{cfg.level=$('mdLevel').value;cfg.phone=$('mdPhone').value.replace(/[^0-9+]/g,'');cfg.key=$('mdKey').value.trim();saveCfg()}));
- function whatsapp(text){
-  if(!cfg.phone||!cfg.key)return false;
-  if(window.RakibCamApp&&RakibCamApp.whatsapp)RakibCamApp.whatsapp(cfg.phone,cfg.key,text);
-  else fetch('https://api.callmebot.com/whatsapp.php?phone='+encodeURIComponent(cfg.phone)+'&apikey='+encodeURIComponent(cfg.key)+'&text='+encodeURIComponent(text),{mode:'no-cors'}).catch(()=>mdMsg('WhatsApp message could not be sent. Check the internet.'));
+ $('mdLevel').value=cfg.level;$('tgToken').value=cfg.token;$('tgChat').value=cfg.chat;
+ const readCfg=()=>{cfg.level=$('mdLevel').value;cfg.token=$('tgToken').value.trim();cfg.chat=$('tgChat').value.trim();saveCfg()};
+ ['mdLevel','tgToken','tgChat'].forEach(id=>$(id).addEventListener('change',readCfg));
+ async function telegram(method,params){
+  const r=await fetch('https://api.telegram.org/bot'+cfg.token+'/'+method,{method:'POST',body:params instanceof FormData?params:new URLSearchParams(params)});
+  const j=await r.json();if(!j.ok)throw new Error(j.description||'Telegram refused the request');return j.result;
+ }
+ // The current camera picture as a JPEG, or null when the camera is off.
+ function snapshot(){
+  const v=$('cameraVideo');if(!media||!v.videoWidth)return Promise.resolve(null);
+  const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+  return new Promise(done=>c.toBlob(done,'image/jpeg',0.8));
+ }
+ // Sends the picture with the text; falls back to text alone if the picture fails.
+ async function sendAlert(text){
+  const photo=await snapshot();
+  if(photo){
+   const form=new FormData();form.append('chat_id',cfg.chat);form.append('caption',text);form.append('photo',photo,'motion.jpg');
+   try{await telegram('sendPhoto',form);return}catch(e){}
+  }
+  await telegram('sendMessage',{chat_id:cfg.chat,text});
+ }
+ function alertPhone(text){
+  if(!cfg.token||!cfg.chat)return false;
+  sendAlert(text).catch(e=>mdMsg('Telegram message failed: '+e.message));
   return true;
  }
- $('mdTest').addEventListener('click',()=>mdMsg(whatsapp('Rakib Cam: test message')?'Test message requested. Check WhatsApp.':'Enter the WhatsApp number and API key first.'));
+ $('tgFind').addEventListener('click',async()=>{
+  readCfg();if(!cfg.token){mdMsg('Enter the bot token first.');return}
+  mdMsg('Looking for your chat…');
+  try{const list=await telegram('getUpdates',{});const m=list.reverse().find(u=>u.message&&u.message.chat.type==='private');
+   if(!m){mdMsg('No message found. Open your bot in Telegram, send it “hi”, then select Find Chat ID again.');return}
+   $('tgChat').value=m.message.chat.id;readCfg();mdMsg('Chat ID found for '+(m.message.chat.first_name||'your account')+'. Now select Send Test Message.')}
+  catch(e){mdMsg('Could not check: '+e.message+'. Check the bot token.')}
+ });
+ $('mdTest').addEventListener('click',async()=>{
+  readCfg();if(!cfg.token||!cfg.chat){mdMsg('Enter the bot token and chat ID first.');return}
+  mdMsg('Sending…');
+  try{await sendAlert('Rakib Cam: test message');mdMsg('Test message sent. Check Telegram.')}
+  catch(e){mdMsg('Telegram message failed: '+e.message)}
+ });
 
  const mdCanvas=document.createElement('canvas');mdCanvas.width=MW;mdCanvas.height=MH;
  const mdCtx=mdCanvas.getContext('2d',{willReadFrequently:true});
@@ -343,7 +375,7 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
   const t=Date.now();
   if(hits>=2||(hits&&byMotion&&recording)){
    lastMotion=t;
-   if(!recording){startRecording();byMotion=true;if(t-lastAlert>ALERT_GAP&&whatsapp('Rakib Cam: motion detected at '+new Date().toLocaleString()))lastAlert=t}
+   if(!recording){startRecording();byMotion=true;if(t-lastAlert>ALERT_GAP&&alertPhone('Rakib Cam: motion detected at '+new Date().toLocaleString()))lastAlert=t}
    mdMsg('Motion detected at '+new Date().toLocaleTimeString()+' — recording.');
   }else if(recording&&t-lastMotion>QUIET_MS){stopRecording();byMotion=false;mdMsg('No movement. Waiting…')}
   else if(!recording)mdMsg('Watching for movement…');
