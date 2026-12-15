@@ -33,6 +33,7 @@ button[id],a.button[id]{color:#fff!important;border:0;box-shadow:0 2px 6px rgba(
 .nav button[id].teal,#modeCont.teal,#modeMotion.teal{outline:3px solid #fff;box-shadow:0 0 0 5px #172b42;filter:brightness(1.1)}
 .nav button[id].secondary{opacity:.8}
 button:disabled{opacity:.4!important}
+input[readonly]{background:#e9eef4;color:#4b5d70;border-style:dashed}
 .offpage{display:none!important}
 .nav{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}.nav button{padding:11px 18px;font-size:14px}
 body:not([data-page=main]) .layout{display:block}body:not([data-page=main]) .grid,body:not([data-page=main]) .notice{display:none}
@@ -312,8 +313,11 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
  // These two flags stop the Android app from adding its own copy of the same controls.
  window.__rakibMotion=true;
  const MW=64,MH=48,QUIET_MS=30000,ALERT_GAP=5*60*1000,LEVELS={low:0.08,medium:0.035,high:0.015};
- const cfg={on:false,level:'medium',token:'',chat:''};
+ // Optional: paste your Telegram bot token between the quotes on the next line. Anyone who can read this file can read the token.
+ const DEFAULT_TOKEN='8857269806:AAEDl_bcI4SfNo12OF-S15TZbR6bszUZhgo';
+ const cfg={on:false,level:'medium',token:DEFAULT_TOKEN,chat:''};
  try{Object.assign(cfg,JSON.parse(localStorage.getItem('rakibCamMotion')||'{}'))}catch(e){}
+ if(!cfg.token)cfg.token=DEFAULT_TOKEN;
  const saveCfg=()=>{try{localStorage.setItem('rakibCamMotion',JSON.stringify(cfg))}catch(e){}};
  const isContinuous=()=>{try{return localStorage.getItem('rakibCamRec')==='1'}catch(e){return false}};
  const setContinuous=on=>{try{localStorage.setItem('rakibCamRec',on?'1':'0')}catch(e){}};
@@ -424,13 +428,18 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
  // Locked fields: the saved link and token stay fixed until Edit is pressed.
  function lockable(inputId,btnId,label){
   const i=$(inputId),b=$(btnId);
-  const lock=()=>{i.readOnly=true;b.textContent='✏ Edit '+label};
-  b.addEventListener('click',()=>{if(i.readOnly){i.readOnly=false;b.textContent='🔒 Lock';i.focus()}else{i.dispatchEvent(new Event('change'));lock()}});
-  i.addEventListener('change',()=>{if(!i.readOnly&&i.value)lock()});
-  return {lock,open:()=>{i.readOnly=false;b.textContent='🔒 Lock'}};
+  let lockedAt=0;
+  const lock=()=>{if(!i.value)return;i.readOnly=true;i.dispatchEvent(new Event('change'));b.textContent='🔒 Locked · ✏ Edit '+label};
+  const open=()=>{i.readOnly=false;b.textContent='💾 Save & Lock'};
+  b.addEventListener('click',()=>{if(i.readOnly){if(Date.now()-lockedAt<400)return;open();i.focus()}else lock()});
+  i.addEventListener('blur',()=>{if(!i.readOnly){lock();lockedAt=Date.now()}});
+  return {lock,open};
  }
  const linkLock=lockable('driveUrl','editLink','Link'),tokenLock=lockable('tgToken','editToken','Token');
+ if($('driveUrl').value)linkLock.lock();
  if($('tgToken').value)tokenLock.lock();else tokenLock.open();
+ // Save every keystroke, so nothing is lost if the page is closed before a change event fires.
+ ['tgToken','tgChat','driveUrl','driveKey'].forEach(id=>$(id).addEventListener('input',()=>{if(id.startsWith('tg')){cfg.token=$('tgToken').value.trim();cfg.chat=$('tgChat').value.trim();saveCfg()}else storeDrive();syncNative()}));
  // Share Drive and Telegram settings with the IP camera pane of the Android app.
  const syncNative=()=>{try{if(window.RakibCamApp&&RakibCamApp.shareSettings)RakibCamApp.shareSettings($('driveUrl').value.trim(),$('driveKey').value,$('tgToken').value.trim(),$('tgChat').value.trim())}catch(e){}};
  ['driveUrl','driveKey','tgToken','tgChat'].forEach(id=>$(id).addEventListener('change',syncNative));syncNative();
