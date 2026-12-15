@@ -23,6 +23,20 @@ button.secondary,.button.secondary{background:#eaf0f6;color:#29435d}button.teal{
 .field{min-width:0}.full{grid-column:1/-1}.statusline{padding:10px 12px;border-radius:9px;background:#f1f5f8;font-size:13px;margin-top:10px;overflow-wrap:anywhere}
 .list{padding-left:18px;color:var(--muted);font-size:13px}.list li{margin:6px 0}.bar{height:8px;border-radius:10px;background:#e8eef4;overflow:hidden}.bar>span{display:block;height:100%;background:var(--teal);width:0}
 .preview:fullscreen{height:100%;border-radius:0}.preview:fullscreen video{width:100%;height:100%;max-height:none}
+/* Colourful buttons */
+button[id],a.button[id]{color:#fff!important;border:0;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+#startCamera{background:#16a34a!important}#stopCamera{background:#ea580c!important}#fullScreen{background:#7c3aed!important}#startRec{background:#db2777!important}#stopRec{background:#b91c1c!important}#playBack{background:#0891b2!important}
+#modeCont{background:#2563eb!important}#modeMotion{background:#d97706!important}
+#navMain{background:#2563eb!important}#navPlay{background:#0891b2!important}#navSettings{background:#7c3aed!important}#navIp{background:#059669!important}
+#showList,#saveNetwork,#openCloud{background:#2563eb!important}#testDrive,#testStream,#ipSplit{background:#16a34a!important}#editLink,#editToken,#ipOff{background:#ea580c!important}
+#mdTest,#startLive{background:#db2777!important}#tgFind,#copyView,#downloadRecording{background:#0891b2!important}#makeUrl,#pickFile,#ipFull{background:#7c3aed!important}
+.nav button[id].teal,#modeCont.teal,#modeMotion.teal{outline:3px solid #fff;box-shadow:0 0 0 5px #172b42;filter:brightness(1.1)}
+.nav button[id].secondary{opacity:.8}
+button:disabled{opacity:.4!important}
+.offpage{display:none!important}
+.nav{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}.nav button{padding:11px 18px;font-size:14px}
+body:not([data-page=main]) .layout{display:block}body:not([data-page=main]) .grid,body:not([data-page=main]) .notice{display:none}
+.layout>div:empty{display:none}
 footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
 @media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}}
 @media(max-width:480px){main{padding:0 10px 25px}.panel{padding:13px}.formgrid{grid-template-columns:1fr}.full{grid-column:auto}.stat strong{font-size:16px}}
@@ -50,6 +64,7 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
 <body>
 <header><div class="head"><div><div class="brand">◉ USB CAMERA CONTROL</div><div class="sub">IP Setup · Live Preview · Local Recording · Cloud Backup Assistant</div></div><span class="pill">TX20 Pro Android TV Box</span></div></header>
 <main>
+<div class="nav"><button id="navMain">📹 USB/WEB CAM</button><button id="navPlay">⏵ Play Back</button><button id="navSettings">⚙ Settings</button><button id="navIp">🌐 IP Cam</button></div>
 <div class="notice"><b>Important:</b> A normal USB webcam does not have its own IP address. This dashboard can preview/record a USB camera if the Android browser exposes it. The IP address belongs to the TX20 Pro (host device). This page cannot change Android network settings. Google Drive auto upload needs the Apps Script setup.</div>
 <section class="grid">
  <div class="stat"><small><span class="dot" id="camDot"></span>USB Camera</small><strong id="camStatus">Not connected</strong></div>
@@ -60,19 +75,25 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
 <div class="layout">
 <div>
  <section class="panel">
-  <h2>Live Camera Preview</h2>
+  <h2>USB / WEB CAM</h2>
   <div class="preview" id="cameraPreview"><video id="cameraVideo" autoplay muted playsinline></video><img id="streamImage" alt="Network camera stream"><div class="placeholder" id="placeholder"><span class="cam">📷</span><b>Camera preview is inactive</b><div class="muted">Connect the USB webcam, then select Start Camera.</div></div></div>
   <div class="controls"><button class="secondary" id="modeCont">Continuous Recording</button><button class="secondary" id="modeMotion">Motion Detector</button></div>
   <div class="controls"><button id="startCamera">▶ Start Camera</button><button class="secondary" id="stopCamera" disabled>Stop Camera</button><button class="secondary" id="fullScreen" disabled>⛶ Full Screen</button><button class="teal" id="startRec" disabled>● Start Recording</button><button class="danger" id="stopRec" disabled>■ Stop Recording</button><button id="playBack">⏵ Play Back</button></div>
   <div class="statusline" id="cameraMessage">Ready. Camera access requires browser permission and HTTPS or localhost.</div>
  </section>
- <section class="panel" id="playPanel" hidden>
+ <section class="panel" id="playPanel">
   <h2>Play Back</h2>
-  <div class="formgrid"><div class="field"><label>Date</label><input type="date" id="playDate"></div></div>
+  <div class="formgrid"><div class="field"><label>Date</label><input type="date" id="playDate"></div><div class="field"><label>Camera</label><select id="playCam"><option value="">All cameras</option><option value="usb">USB/WEB CAM</option><option value="ip">IP Cam</option></select></div><div class="field"><label>From time</label><input type="time" id="playFrom" value="00:00"></div><div class="field"><label>To time</label><input type="time" id="playTo" value="23:59"></div></div>
   <div class="controls"><button id="showList">Show Recordings</button><a class="button secondary" href="https://drive.google.com/drive/folders/1ZObjyM77jDdi9uJ5d1a0IGPj1a0dS7AJ" target="_blank" rel="noopener">Open Drive Folder</a></div>
   <div class="statusline" id="playMessage">Choose a date, then select Show Recordings.</div>
   <video id="playVideo" controls playsinline style="margin-top:10px;border-radius:12px"></video>
   <div id="playList" style="max-height:300px;overflow:auto;margin-top:10px"></div>
+ </section>
+ <section class="panel">
+  <h2>IP Camera (RTSP)</h2>
+  <div id="ipApp"><p class="muted">Opens the IP camera next to the USB/WEB CAM, or on the whole screen. Both can run together. The IP camera has its own buttons for Continuous Recording, Motion Detector, Settings (camera address), Full / Split and Close. Drive and Telegram use the settings from the Settings page.</p>
+  <div class="controls"><button type="button" id="ipSplit">⧉ Show next to USB/WEB CAM</button><button type="button" id="ipFull">⛶ IP Cam full screen</button><button type="button" id="ipOff">✕ Close IP Cam</button></div></div>
+  <p class="muted" id="ipNoApp" hidden>RTSP IP cameras run in the Rakib Cam app (version 1.6 or newer). A web browser cannot play RTSP.</p>
  </section>
  <section class="panel">
   <h2>IP / Network Stream Configuration</h2>
@@ -104,10 +125,19 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
   <h3>Recording storage</h3><div class="muted">A new file is saved every 5 minutes. Google Drive upload is automatic once set up below. TeraBox upload is manual.</div>
  </section>
  <section class="panel">
+  <h2>Auto Upload to Google Drive</h2>
+  <p class="muted">Recording is small (320×240) and split into 5-minute files. Each one uploads through your own Google Apps Script.</p>
+  <div class="field"><label>Apps Script Web App URL</label><div style="display:flex;gap:8px"><input id="driveUrl" readonly value="https://script.google.com/macros/s/AKfycbyS9GggFL1IEl_BdkIIYIwuhjoWQxLXL2JsTTaUaWyzRzaug_X7n0Yz59vMX1CBdqSnpg/exec" placeholder="https://script.google.com/macros/s/…/exec"><button type="button" id="editLink" style="white-space:nowrap">✏ Edit Link</button></div></div>
+  <div class="field" style="margin-top:10px"><label>Secret key (same as in the script)</label><input id="driveKey" type="password" autocomplete="off"></div>
+  <label style="margin-top:10px"><input type="checkbox" id="autoSave" checked style="width:auto;margin-right:7px">Also save every file to this device</label>
+  <div class="controls"><button id="testDrive">Test Drive Connection</button></div>
+  <div class="statusline" id="driveMessage">Auto upload is off until the URL and key are entered.</div>
+ </section>
+ <section class="panel">
   <h2>Motion Detection</h2>
   <p class="muted">In Motion Detector mode, recording starts when something moves and stops after 30 seconds of stillness.</p>
   <div class="field"><label>Sensitivity</label><select id="mdLevel"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></div>
-  <div class="field" style="margin-top:10px"><label>Telegram bot token (from @BotFather)</label><input id="tgToken" type="password" autocomplete="off"></div>
+  <div class="field" style="margin-top:10px"><label>Telegram bot token (from @BotFather)</label><div style="display:flex;gap:8px"><input id="tgToken" type="password" autocomplete="off"><button type="button" id="editToken" style="white-space:nowrap">✏ Edit Token</button></div></div>
   <div class="field" style="margin-top:10px"><label>Telegram chat ID</label><input id="tgChat" inputmode="numeric" placeholder="Select Find Chat ID"></div>
   <div class="controls"><button class="secondary" id="tgFind">Find Chat ID</button><button id="mdTest">Send Test Message</button></div>
   <div class="statusline" id="mdMsg">Motion Detector is off.</div>
@@ -118,15 +148,6 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
   <div class="field"><label>View link</label><input id="viewLink" readonly></div>
   <div class="controls"><button id="startLive">📡 Start Live</button><button class="secondary" id="copyView">Copy View Link</button></div>
   <div class="statusline" id="liveMessage">Internet is required. To stop streaming, close the live window.</div>
- </section>
- <section class="panel">
-  <h2>Auto Upload to Google Drive</h2>
-  <p class="muted">Recording is small (320×240) and split into 5-minute files. Each one uploads through your own Google Apps Script.</p>
-  <div class="field"><label>Apps Script Web App URL</label><input id="driveUrl" value="https://script.google.com/macros/s/AKfycbyS9GggFL1IEl_BdkIIYIwuhjoWQxLXL2JsTTaUaWyzRzaug_X7n0Yz59vMX1CBdqSnpg/exec" placeholder="https://script.google.com/macros/s/…/exec"></div>
-  <div class="field" style="margin-top:10px"><label>Secret key (same as in the script)</label><input id="driveKey" type="password" autocomplete="off"></div>
-  <label style="margin-top:10px"><input type="checkbox" id="autoSave" checked style="width:auto;margin-right:7px">Also save every file to this device</label>
-  <div class="controls"><button id="testDrive">Test Drive Connection</button></div>
-  <div class="statusline" id="driveMessage">Auto upload is off until the URL and key are entered.</div>
  </section>
  <section class="panel">
   <h2>Cloud Backup Assistant</h2>
@@ -252,10 +273,12 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
   const date=$('playDate').value;if(!date){playMsg('Choose a date.');return}
   playMsg('Loading list…');$('playList').textContent='';playItems=[];
   try{const j=await callDrive({list:date});if(!j.files)throw new Error('Update the Apps Script and deploy a new version');
-   playItems=j.files;
+   const toMin=v=>{const m=(v||'').match(/^(\d\d):(\d\d)/);return m?+m[1]*60+ +m[2]:null},from=toMin($('playFrom').value)??0,to=toMin($('playTo').value)??1439,cam=$('playCam').value;
+   $('playList').textContent='';
+   playItems=j.files.filter(f=>{const m=f.name.match(/_(\d\d)-(\d\d)-(\d\d)\./);if(cam&&!f.name.startsWith(cam))return false;if(!m)return true;const t=+m[1]*60+ +m[2];return t>=from&&t<=to});
    playItems.forEach((f,i)=>{const b=document.createElement('button'),m=f.name.match(/_(\d\d)-(\d\d)-(\d\d)\./);b.className='secondary';b.style.cssText='width:100%;justify-content:space-between;margin-bottom:6px';
-    const t=document.createElement('span'),z=document.createElement('span');t.textContent=(i+1)+'.  '+(m?m[1]+':'+m[2]+':'+m[3]:f.name);z.textContent=(f.size/1048576).toFixed(1)+' MB';b.append(t,z);b.onclick=()=>playFile(i);$('playList').appendChild(b)});
-   playMsg(playItems.length?playItems.length+' recordings. Select a time to play.':'No recordings on this date.')}
+    const t=document.createElement('span'),z=document.createElement('span');t.textContent=(i+1)+'.  '+(f.name.startsWith('ip')?'IP · ':'USB · ')+(m?m[1]+':'+m[2]+':'+m[3]:f.name);z.textContent=(f.size/1048576).toFixed(1)+' MB';b.append(t,z);b.onclick=()=>playFile(i);$('playList').appendChild(b)});
+   playMsg(playItems.length?playItems.length+' recordings. Select a time to play.':'No recordings for this date, time and camera.')}
   catch(e){playMsg('Could not load: '+e.message)}
  }
  async function playFile(i){
@@ -266,7 +289,8 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
    if(playUrl)URL.revokeObjectURL(playUrl);playUrl=URL.createObjectURL(blob);const v=$('playVideo');v.src=playUrl;v.style.display='block';playMsg('Playing '+f.name);v.play().catch(()=>{})}
   catch(e){if(token===playToken)playMsg('Could not play: '+e.message)}
  }
- $('playBack').addEventListener('click',()=>{const p=$('playPanel');p.hidden=!p.hidden;if(p.hidden){$('playVideo').pause();return}if(!$('playDate').value)$('playDate').value=stamp(new Date()).slice(0,10);p.scrollIntoView({behavior:'smooth'});if(driveReady())showList()});
+ $('playBack').addEventListener('click',()=>showPage('playback'));
+ ['playDate','playCam','playFrom','playTo'].forEach(id=>$(id).addEventListener('change',()=>{if(driveReady())showList()}));
  $('showList').addEventListener('click',showList);
  $('playVideo').addEventListener('ended',()=>{const i=playItems.findIndex(f=>$('playMessage').textContent==='Playing '+f.name);if(i>=0&&i+1<playItems.length)playFile(i+1)});
  function buildUrl(){const url='http://'+$('ip').value.trim()+':'+$('port').value.trim()+($('path').value.startsWith('/')?$('path').value:'/'+$('path').value);$('streamUrl').value=url;showNetworkMessage('URL built: '+url+' (confirm this exact URL in your camera server app).')}
@@ -382,6 +406,39 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
  },500);
  // Continuous mode resumes after a reload or a camera reconnect.
  setInterval(()=>{if(!cfg.on&&!isContinuous())return;if(!media)startCamera();else if(!cfg.on&&!recording)startRecording()},10000);
+
+ // Pages: Live (camera), Settings and IP Cam are shown one at a time.
+  const PAGES={'USB / WEB CAM':'main','Play Back':'playback','IP Camera (RTSP)':'ip','Recording Library':'main','Motion Detection':'settings','Live Stream (VDO.Ninja)':'settings','Auto Upload to Google Drive':'settings','Cloud Backup Assistant':'settings','TX20 Pro Setup Checklist':'settings','IP / Network Stream Configuration':'ip','Network Stream Preview':'ip'};
+ document.querySelectorAll('main section.panel').forEach(sec=>{const h=sec.querySelector('h2');if(h&&PAGES[h.textContent])sec.dataset.page=PAGES[h.textContent]});
+ function showPage(name){
+  document.body.dataset.page=name;
+  document.querySelectorAll('main section.panel[data-page]').forEach(sec=>sec.classList.toggle('offpage',sec.dataset.page!==name));
+  if(name!=='playback')$('playVideo').pause();
+  else{if(!$('playDate').value)$('playDate').value=stamp(new Date()).slice(0,10);if(driveReady())showList()}
+  [['navMain','main'],['navPlay','playback'],['navSettings','settings'],['navIp','ip']].forEach(([id,n])=>$(id).className=n===name?'teal':'secondary');
+  window.scrollTo(0,0);
+ }
+ $('navMain').addEventListener('click',()=>showPage('main'));$('navPlay').addEventListener('click',()=>showPage('playback'));$('navSettings').addEventListener('click',()=>showPage('settings'));$('navIp').addEventListener('click',()=>showPage('ip'));
+ showPage('main');
+
+ // Locked fields: the saved link and token stay fixed until Edit is pressed.
+ function lockable(inputId,btnId,label){
+  const i=$(inputId),b=$(btnId);
+  const lock=()=>{i.readOnly=true;b.textContent='✏ Edit '+label};
+  b.addEventListener('click',()=>{if(i.readOnly){i.readOnly=false;b.textContent='🔒 Lock';i.focus()}else{i.dispatchEvent(new Event('change'));lock()}});
+  i.addEventListener('change',()=>{if(!i.readOnly&&i.value)lock()});
+  return {lock,open:()=>{i.readOnly=false;b.textContent='🔒 Lock'}};
+ }
+ const linkLock=lockable('driveUrl','editLink','Link'),tokenLock=lockable('tgToken','editToken','Token');
+ if($('tgToken').value)tokenLock.lock();else tokenLock.open();
+ // Share Drive and Telegram settings with the IP camera pane of the Android app.
+ const syncNative=()=>{try{if(window.RakibCamApp&&RakibCamApp.shareSettings)RakibCamApp.shareSettings($('driveUrl').value.trim(),$('driveKey').value,$('tgToken').value.trim(),$('tgChat').value.trim())}catch(e){}};
+ ['driveUrl','driveKey','tgToken','tgChat'].forEach(id=>$(id).addEventListener('change',syncNative));syncNative();
+
+ // IP camera pane (Android app only).
+ const hasIp=!!(window.RakibCamApp&&RakibCamApp.ipCam);
+ $('ipApp').hidden=!hasIp;$('ipNoApp').hidden=hasIp;
+ [['ipSplit','split'],['ipFull','full'],['ipOff','off']].forEach(([id,m])=>$(id).addEventListener('click',()=>{if(hasIp){RakibCamApp.ipCam(m);showPage('main')}}));
 
  setupLive();loadProfile();loadDrive();setCameraActive(false);paintModes();if(cfg.on||isContinuous())startCamera().then(()=>{if(!cfg.on&&isContinuous()&&media&&!recording)startRecording()});setDot('recDot',false);setDot('netDot',false);
  if(!window.isSecureContext)showCameraMessage('This page is not in a secure context. Camera access may be blocked. Host it on HTTPS or use localhost where supported.');
