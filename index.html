@@ -186,7 +186,15 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
   if(starting||media)return;
   if(!navigator.mediaDevices?.getUserMedia){showCameraMessage('This browser does not provide camera access. Try a supported Android browser, allow camera permission, and open this page over HTTPS or localhost.');return}
   starting=true;
-  try{const video={width:{ideal:320},height:{ideal:240},frameRate:{ideal:10,max:10},resizeMode:'crop-and-scale'};try{media=await navigator.mediaDevices.getUserMedia({video,audio:true})}catch(err){media=await navigator.mediaDevices.getUserMedia({video})}$('cameraVideo').srcObject=media;await $('cameraVideo').play();setCameraActive(true);media.getVideoTracks()[0].onended=()=>{stopCamera();showCameraMessage('Camera disconnected. Check the USB cable, then select Start Camera.')};showCameraMessage((media.getAudioTracks().length?'':'No microphone available, so recordings will have no sound. ')+'Camera connected. If the preview is black, check USB OTG/host support and Android camera permission.')}
+  try{
+   // Ask softly (ideal values only) and fall back step by step, so any camera is accepted.
+   // The original browser function is used, so the Android app's own wrapper cannot add strict limits.
+   const gum=c=>MediaDevices.prototype.getUserMedia.call(navigator.mediaDevices,c);
+   const soft={width:{ideal:320},height:{ideal:240},frameRate:{ideal:10}};
+   const tries=[{video:soft,audio:true},{video:soft},{video:true,audio:true},{video:true}];
+   let lastErr;for(const c of tries){try{media=await gum(c);break}catch(err){lastErr=err;if(err.name==='NotAllowedError'||err.name==='SecurityError')break}}
+   if(!media)throw lastErr;
+   $('cameraVideo').srcObject=media;await $('cameraVideo').play();setCameraActive(true);media.getVideoTracks()[0].onended=()=>{stopCamera();showCameraMessage('Camera disconnected. Check the USB cable, then select Start Camera.')};showCameraMessage((media.getAudioTracks().length?'':'No microphone available, so recordings will have no sound. ')+'Camera connected. If the preview is black, check USB OTG/host support and Android camera permission.')}
   catch(e){setCameraActive(false);showCameraMessage('Camera could not start: '+e.name+' — '+e.message+'. Check USB camera compatibility, browser permission, HTTPS, and whether another app is using the camera.')}
   finally{starting=false}
  }
