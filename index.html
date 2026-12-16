@@ -147,6 +147,7 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
   <h2>Live Stream (VDO.Ninja)</h2>
   <p class="muted">Start Live opens a second window. Keep it and this page open. Anyone with the view link can watch.</p>
   <div class="field"><label>View link</label><input id="viewLink" readonly></div>
+  <label style="margin-top:10px"><input type="checkbox" id="autoLive" checked style="width:auto;margin-right:7px">Start live automatically when the camera starts</label>
   <div class="controls"><button id="startLive">📡 Start Live</button><button class="secondary" id="copyView">Copy View Link</button></div>
   <div class="statusline" id="liveMessage">Internet is required. To stop streaming, close the live window.</div>
  </section>
@@ -180,7 +181,7 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
  const fmt=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return [h,m,x].map(n=>String(n).padStart(2,'0')).join(':')};
  function showCameraMessage(t){$('cameraMessage').textContent=t}
  function showNetworkMessage(t){$('networkMessage').textContent=t}
- function setCameraActive(on){$('camStatus').textContent=on?'Connected':'Not connected';setDot('camDot',on);$('startCamera').disabled=on;$('stopCamera').disabled=!on;$('fullScreen').disabled=!on;$('startRec').disabled=!on||!window.MediaRecorder;$('placeholder').style.display=on?'none':'block';$('cameraVideo').style.display=on?'block':'none'}
+ function setCameraActive(on){if(window.__liveHook)window.__liveHook(on);$('camStatus').textContent=on?'Connected':'Not connected';setDot('camDot',on);$('startCamera').disabled=on;$('stopCamera').disabled=!on;$('fullScreen').disabled=!on;$('startRec').disabled=!on||!window.MediaRecorder;$('placeholder').style.display=on?'none':'block';$('cameraVideo').style.display=on?'block':'none'}
  let starting=false;
  async function startCamera(){
   if(starting||media)return;
@@ -377,7 +378,7 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
  }
  function alertPhone(text){
   if(!cfg.token||!cfg.chat)return false;
-  sendAlert(text).catch(e=>mdMsg('Telegram message failed: '+e.message));
+  sendAlert(text+(window.__liveOn&&window.__liveOn()?'\nLive: '+$('viewLink').value:'')).catch(e=>mdMsg('Telegram message failed: '+e.message));
   return true;
  }
  $('tgFind').addEventListener('click',async()=>{
@@ -457,6 +458,23 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
  $('ipApp').hidden=!hasIp;$('ipNoApp').hidden=hasIp;
  [['ipSplit','split'],['ipFull','full'],['ipOff','off']].forEach(([id,m])=>$(id).addEventListener('click',()=>{if(hasIp){RakibCamApp.ipCam(m);showPage('main')}}));
 
+ // Automatic live: a tiny hidden VDO.Ninja window inside this page, started and stopped with the camera.
+  let liveFrame=null;
+ const liveOn=()=>!!liveFrame;window.__liveOn=liveOn;
+ function liveId(){return $('viewLink').value.split('view=')[1]||''}
+ function startLiveAuto(){
+  if(liveFrame||!liveId())return;
+  liveFrame=document.createElement('iframe');
+  liveFrame.allow='camera; microphone; autoplay';
+  liveFrame.style.cssText='position:fixed;right:0;bottom:0;width:2px;height:2px;border:0;opacity:0;pointer-events:none';
+  liveFrame.src='https://vdo.ninja/?push='+liveId()+'&webcam&autostart';
+  document.body.appendChild(liveFrame);
+  $('liveMessage').textContent='Live is on. View link: '+$('viewLink').value;
+ }
+ function stopLiveAuto(){if(liveFrame){liveFrame.remove();liveFrame=null;$('liveMessage').textContent='Live stopped.'}}
+ try{if(localStorage.getItem('rakibCamAutoLive')==='0')$('autoLive').checked=false}catch(e){}
+ $('autoLive').addEventListener('change',()=>{try{localStorage.setItem('rakibCamAutoLive',$('autoLive').checked?'1':'0')}catch(e){}if(!$('autoLive').checked)stopLiveAuto();else if(media)startLiveAuto()});
+ window.__liveHook=on=>{if(on&&$('autoLive')&&$('autoLive').checked)setTimeout(startLiveAuto,2000);if(!on)stopLiveAuto()};
  setupLive();loadProfile();loadDrive();setCameraActive(false);paintModes();if(cfg.on||isContinuous())startCamera().then(()=>{if(!cfg.on&&isContinuous()&&media&&!recording)startRecording()});setDot('recDot',false);setDot('netDot',false);
  if(!window.isSecureContext)showCameraMessage('This page is not in a secure context. Camera access may be blocked. Host it on HTTPS or use localhost where supported.');
 })();
