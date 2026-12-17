@@ -34,9 +34,21 @@ button[id],a.button[id]{color:#fff!important;border:0;box-shadow:0 2px 6px rgba(
 .nav button[id].secondary{opacity:.8}
 button:disabled{opacity:.4!important}
 input[readonly]{background:#e9eef4;color:#4b5d70;border-style:dashed}
+.notice{display:none!important}
+header{display:none!important}main{margin-top:10px}
+button,.button{min-height:52px;font-size:17px}
+.nav button,.controls button,.controls .button{min-height:52px!important;font-size:16px!important;padding:10px 18px!important}
+.nav button{font-size:18px!important;min-height:56px!important}
+button:focus,.button:focus,input:focus,select:focus{outline:4px solid #facc15!important;outline-offset:2px}
+body[data-page=main] .preview{height:calc(100vh - 330px)!important;min-height:200px}
+body[data-page=main] .preview video{height:100%!important;max-height:none!important;object-fit:contain}
+body[data-page=main] .layout{display:block}body[data-page=main] .preview video{margin:0 auto}
+/* Buttons shake while the remote or mouse is on them */
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+button:not(:disabled):hover,button:not(:disabled):focus,.button:hover,.button:focus{animation:shake .5s ease-in-out infinite}
 .offpage{display:none!important}
 .nav{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}.nav button{padding:11px 18px;font-size:14px}
-body:not([data-page=main]) .layout{display:block}body:not([data-page=main]) .grid,body:not([data-page=main]) .notice{display:none}
+body:not([data-page=main]) .layout{display:block}body:not([data-page=main]) .grid,body:not([data-page=main]) #camWhy,body:not([data-page=main]) .notice{display:none}
 .layout>div:empty{display:none}
 footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
 @media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}}
@@ -67,6 +79,7 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
 <main>
 <div class="nav"><button id="navMain">📹 USB/WEB CAM</button><button id="navPlay">⏵ Play Back</button><button id="navSettings">⚙ Settings</button><button id="navIp">🌐 IP Cam</button></div>
 <div class="notice"><b>Important:</b> A normal USB webcam does not have its own IP address. This dashboard can preview/record a USB camera if the Android browser exposes it. The IP address belongs to the TX20 Pro (host device). This page cannot change Android network settings. Google Drive auto upload needs the Apps Script setup.</div>
+<div class="statusline" id="camWhy" style="margin:0 0 12px">Starting the camera…</div>
 <section class="grid">
  <div class="stat"><small><span class="dot" id="camDot"></span>USB Camera</small><strong id="camStatus">Not connected</strong></div>
  <div class="stat"><small><span class="dot" id="recDot"></span>Recording</small><strong id="recStatus">Stopped</strong></div>
@@ -179,7 +192,7 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
  let media=null, recorder=null, chunks=[], startedAt=0, timer=null, lastBlob=null;
  const setDot=(id,ok)=>$(id).className='dot '+(ok?'good':'bad');
  const fmt=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return [h,m,x].map(n=>String(n).padStart(2,'0')).join(':')};
- function showCameraMessage(t){$('cameraMessage').textContent=t}
+ function showCameraMessage(t){$('cameraMessage').textContent=t;const w=$('camWhy');if(w)w.textContent=t}
  function showNetworkMessage(t){$('networkMessage').textContent=t}
  function setCameraActive(on){if(window.__liveHook)window.__liveHook(on);$('camStatus').textContent=on?'Connected':'Not connected';setDot('camDot',on);$('startCamera').disabled=on;$('stopCamera').disabled=!on;$('fullScreen').disabled=!on;$('startRec').disabled=!on||!window.MediaRecorder;$('placeholder').style.display=on?'none':'block';$('cameraVideo').style.display=on?'block':'none'}
  let starting=false;
@@ -194,9 +207,14 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
    const soft={width:{ideal:320},height:{ideal:240},frameRate:{ideal:10}};
    const tries=[{video:soft,audio:true},{video:soft},{video:true,audio:true},{video:true}];
    let lastErr;for(const c of tries){try{media=await gum(c);break}catch(err){lastErr=err;if(err.name==='NotAllowedError'||err.name==='SecurityError')break}}
+   if(!media){   // the default camera failed: try every camera the system lists, one by one
+    try{for(const d of (await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&d.deviceId)){
+     try{media=await gum({video:{deviceId:{exact:d.deviceId}}});break}catch(err){lastErr=err}}}catch(e){}
+   }
    if(!media)throw lastErr;
    $('cameraVideo').srcObject=media;await $('cameraVideo').play();setCameraActive(true);media.getVideoTracks()[0].onended=()=>{stopCamera();showCameraMessage('Camera disconnected. Check the USB cable, then select Start Camera.')};showCameraMessage((media.getAudioTracks().length?'':'No microphone available, so recordings will have no sound. ')+'Camera connected. If the preview is black, check USB OTG/host support and Android camera permission.')}
-  catch(e){setCameraActive(false);showCameraMessage('Camera could not start: '+e.name+' — '+e.message+'. Check USB camera compatibility, browser permission, HTTPS, and whether another app is using the camera.')}
+  catch(e){setCameraActive(false);let n='?';try{n=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput').length}catch(x){}
+   showCameraMessage('Camera could not start: '+e.name+' — '+e.message+' (cameras found by the system: '+n+'). Check USB camera compatibility, permission, and whether another app is using the camera.')}
   finally{starting=false}
  }
  function stopCamera(){if(recorder&&recorder.state!=='inactive')stopRecording();if(media)media.getTracks().forEach(t=>t.stop());media=null;$('cameraVideo').srcObject=null;setCameraActive(false);showCameraMessage('Camera stopped.')}
@@ -339,7 +357,7 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
  }
  $('modeCont').addEventListener('click',()=>{
   const on=cfg.on||!isContinuous();cfg.on=false;saveCfg();setContinuous(on);byMotion=false;
-  if(on){if(media&&!recording)startRecording();else if(!media)startCamera();mdMsg('Continuous recording is on.')}
+  if(on){if(media&&!recording)startRecording();else if(!media)startCamera();mdMsg('Continuous recording is on. Motion photos go to Telegram; every 5-minute clip goes to Google Drive.')}
   else{if(recording)stopRecording();mdMsg('Recording is off.')}
   paintModes();
  });
@@ -400,7 +418,8 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
  const mdCtx=mdCanvas.getContext('2d',{willReadFrequently:true});
  setInterval(()=>{
   const v=$('cameraVideo');
-  if(!cfg.on||!media||v.readyState<2){prevFrame=null;frames=0;hits=0;return}
+  const cont=!cfg.on&&isContinuous();   // Continuous mode also watches for movement, only to send Telegram alerts
+  if((!cfg.on&&!cont)||!media||v.readyState<2){prevFrame=null;frames=0;hits=0;return}
   mdCtx.drawImage(v,0,0,MW,MH);
   const d=mdCtx.getImageData(0,0,MW,MH).data,now=new Float32Array(MW*MH);let mean=0,changed=0;
   for(let i=0;i<now.length;i++){now[i]=d[i*4]*0.3+d[i*4+1]*0.59+d[i*4+2]*0.11;mean+=now[i]}
@@ -410,6 +429,15 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
   if(++frames<10)return;
   hits=changed/now.length>LEVELS[cfg.level]?hits+1:0;
   const t=Date.now();
+  if(cont){
+   if(hits>=2){lastMotion=t;
+    if(t-lastAlert>ALERT_GAP){
+     if(alertPhone('Rakib Cam: motion detected at '+new Date().toLocaleString())){lastAlert=t;mdMsg('Continuous recording. Motion at '+new Date().toLocaleTimeString()+' — photo sent to Telegram.')}
+     else mdMsg('Continuous recording. Motion at '+new Date().toLocaleTimeString()+' — enter the Telegram token and chat ID in Settings to get photos.')}
+    else mdMsg('Continuous recording. Motion at '+new Date().toLocaleTimeString()+' (next photo after 5 minutes).')}
+   else if(t-lastMotion>QUIET_MS)mdMsg('Continuous recording. Watching for movement…');
+   return;
+  }
   if(hits>=2||(hits&&byMotion&&recording)){
    lastMotion=t;
    if(!recording){startRecording();byMotion=true;if(t-lastAlert>ALERT_GAP&&alertPhone('Rakib Cam: motion detected at '+new Date().toLocaleString()))lastAlert=t}
@@ -421,7 +449,7 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
  setInterval(()=>{if(!cfg.on&&!isContinuous())return;if(!media)startCamera();else if(!cfg.on&&!recording)startRecording()},10000);
 
  // Pages: Live (camera), Settings and IP Cam are shown one at a time.
-  const PAGES={'USB / WEB CAM':'main','Play Back':'playback','IP Camera (RTSP)':'ip','Recording Library':'main','Motion Detection':'settings','Live Stream (VDO.Ninja)':'settings','Auto Upload to Google Drive':'settings','Cloud Backup Assistant':'settings','TX20 Pro Setup Checklist':'settings','IP / Network Stream Configuration':'ip','Network Stream Preview':'ip'};
+  const PAGES={'USB / WEB CAM':'main','Play Back':'playback','IP Camera (RTSP)':'ip','Recording Library':'playback','Motion Detection':'settings','Live Stream (VDO.Ninja)':'settings','Auto Upload to Google Drive':'settings','Cloud Backup Assistant':'hidden','TX20 Pro Setup Checklist':'hidden','IP / Network Stream Configuration':'hidden','Network Stream Preview':'hidden'};
  document.querySelectorAll('main section.panel').forEach(sec=>{const h=sec.querySelector('h2');if(h&&PAGES[h.textContent])sec.dataset.page=PAGES[h.textContent]});
  function showPage(name){
   document.body.dataset.page=name;
@@ -445,6 +473,7 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
   return {lock,open};
  }
  const linkLock=lockable('driveUrl','editLink','Link'),tokenLock=lockable('tgToken','editToken','Token');
+ loadDrive();   // restore the saved key first: locking fires a change event that saves the form
  if($('driveUrl').value)linkLock.lock();
  if($('tgToken').value)tokenLock.lock();else tokenLock.open();
  // Save every keystroke, so nothing is lost if the page is closed before a change event fires.
@@ -456,7 +485,9 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
  // IP camera pane (Android app only).
  const hasIp=!!(window.RakibCamApp&&RakibCamApp.ipCam);
  $('ipApp').hidden=!hasIp;$('ipNoApp').hidden=hasIp;
- [['ipSplit','split'],['ipFull','full'],['ipOff','off']].forEach(([id,m])=>$(id).addEventListener('click',()=>{if(hasIp){RakibCamApp.ipCam(m);showPage('main')}}));
+ [['ipSplit','split'],['ipFull','full'],['ipOff','off']].forEach(([id,m])=>$(id).addEventListener('click',()=>{if(hasIp){RakibCamApp.ipCam(m);try{localStorage.setItem('rakibCamIpMode',m)}catch(e){}showPage('main')}}));
+ // The IP camera reopens by itself the way it was left.
+ if(hasIp)try{const m=localStorage.getItem('rakibCamIpMode');if(m&&m!=='off')setTimeout(()=>RakibCamApp.ipCam(m),1500)}catch(e){}
 
  // Automatic live: a tiny hidden VDO.Ninja window inside this page, started and stopped with the camera.
   let liveFrame=null;
@@ -475,7 +506,20 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
  try{if(localStorage.getItem('rakibCamAutoLive')==='0')$('autoLive').checked=false}catch(e){}
  $('autoLive').addEventListener('change',()=>{try{localStorage.setItem('rakibCamAutoLive',$('autoLive').checked?'1':'0')}catch(e){}if(!$('autoLive').checked)stopLiveAuto();else if(media)startLiveAuto()});
  window.__liveHook=on=>{if(on&&$('autoLive')&&$('autoLive').checked)setTimeout(startLiveAuto,2000);if(!on)stopLiveAuto()};
- setupLive();loadProfile();loadDrive();setCameraActive(false);paintModes();if(cfg.on||isContinuous())startCamera().then(()=>{if(!cfg.on&&isContinuous()&&media&&!recording)startRecording()});setDot('recDot',false);setDot('netDot',false);
+ setupLive();loadProfile();loadDrive();setCameraActive(false);paintModes();setDot('recDot',false);setDot('netDot',false);
+ // Simple main page: camera, two mode buttons and status only. Everything else is in Settings.
+ $('netDot').closest('.stat').style.display='none';
+ document.querySelector('section.grid').style.gridTemplateColumns='repeat(3,minmax(0,1fr))';
+ ['startRec','stopRec','playBack'].forEach(id=>{$(id).style.display='none'});
+ // The camera starts by itself when the app opens and reconnects when a USB camera is plugged in later.
+ const camStopped=()=>{try{return localStorage.getItem('rakibCamStopped')==='1'}catch(e){return false}};
+ $('stopCamera').addEventListener('click',e=>{if(e.isTrusted)try{localStorage.setItem('rakibCamStopped','1')}catch(x){}});
+ $('startCamera').addEventListener('click',e=>{if(e.isTrusted)try{localStorage.setItem('rakibCamStopped','0')}catch(x){}});
+ const autoCam=()=>{if(!media&&!camStopped())return startCamera().then(()=>{if(!cfg.on&&isContinuous()&&media&&!recording)startRecording()})};
+ autoCam();setInterval(autoCam,10000);
+ try{navigator.mediaDevices.addEventListener('devicechange',()=>setTimeout(autoCam,1000))}catch(e){}
+ // First time only: go straight to Settings until Drive or Telegram is filled in.
+ if(!$('driveKey').value&&!cfg.token){showPage('settings');mdMsg('First setup: enter the Drive key and the Telegram token once. Next time the app opens straight on the camera.')}
  if(!window.isSecureContext)showCameraMessage('This page is not in a secure context. Camera access may be blocked. Host it on HTTPS or use localhost where supported.');
 })();
 </script>
