@@ -90,7 +90,7 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
 <div>
  <section class="panel">
   <h2>USB / WEB CAM</h2>
-  <div class="preview" id="cameraPreview"><video id="cameraVideo" autoplay muted playsinline></video><img id="streamImage" alt="Network camera stream"><div class="placeholder" id="placeholder"><span class="cam">📷</span><b>Camera preview is inactive</b><div class="muted">Connect the USB webcam, then select Start Camera.</div></div></div>
+  <div class="preview" id="cameraPreview"><video id="cameraVideo" autoplay muted playsinline></video><img id="streamImage" alt="Network camera stream"><div id="liveClock" style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,.6);color:#fff;font:bold 15px Arial,sans-serif;padding:4px 9px;border-radius:5px;z-index:2;display:none"></div><div class="placeholder" id="placeholder"><span class="cam">📷</span><b>Camera preview is inactive</b><div class="muted">Connect the USB webcam, then select Start Camera.</div></div></div>
   <div class="controls"><button class="secondary" id="modeCont">Continuous Recording</button><button class="secondary" id="modeMotion">Motion Detector</button></div>
   <div class="controls"><button id="startCamera">▶ Start Camera</button><button class="secondary" id="stopCamera" disabled>Stop Camera</button><button class="secondary" id="fullScreen" disabled>⛶ Full Screen</button><button class="teal" id="startRec" disabled>● Start Recording</button><button class="danger" id="stopRec" disabled>■ Stop Recording</button><button id="playBack">⏵ Play Back</button></div>
   <div class="statusline" id="cameraMessage">Ready. Camera access requires browser permission and HTTPS or localhost.</div>
@@ -226,9 +226,28 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
   const a=media.getAudioTracks().length;
   return [a?'video/mp4;codecs=avc1.42E01E,mp4a.40.2':'video/mp4;codecs=avc1.42E01E',a?'video/webm;codecs=vp8,opus':'video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
  }
+ // Date and time are burned into every picture and video (top right corner).
+ const stampText=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'  '+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())};
+ function drawStamp(ctx,w,h){
+  const fs=Math.max(12,Math.round(h/16)),t=stampText();
+  ctx.font='bold '+fs+'px Arial,sans-serif';ctx.textBaseline='top';ctx.textAlign='right';
+  const tw=ctx.measureText(t).width,pad2=Math.round(fs/3);
+  ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(w-tw-pad2*2-4,4,tw+pad2*2,fs+pad2*2);
+  ctx.fillStyle='#fff';ctx.fillText(t,w-pad2-4,4+pad2);
+ }
+ let recCanvas=null,recStream=null,recTimer=null;
+ function startStampStream(){
+  const v=$('cameraVideo');recCanvas=document.createElement('canvas');recCanvas.width=v.videoWidth||320;recCanvas.height=v.videoHeight||240;
+  const ctx=recCanvas.getContext('2d');
+  const draw=()=>{if(v.videoWidth&&(recCanvas.width!==v.videoWidth||recCanvas.height!==v.videoHeight)){recCanvas.width=v.videoWidth;recCanvas.height=v.videoHeight}
+   ctx.drawImage(v,0,0,recCanvas.width,recCanvas.height);drawStamp(ctx,recCanvas.width,recCanvas.height)};
+  draw();recTimer=setInterval(draw,100);
+  recStream=recCanvas.captureStream(10);media.getAudioTracks().forEach(t=>recStream.addTrack(t));
+ }
+ function stopStampStream(){clearInterval(recTimer);recTimer=null;if(recStream)recStream.getVideoTracks().forEach(t=>t.stop());recStream=null;recCanvas=null}
  function newSegment(){
   const mime=pickMime(), parts=[], began=new Date();
-  const rec=new MediaRecorder(media,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:180000,audioBitsPerSecond:32000});
+  const rec=new MediaRecorder(recStream||media,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:180000,audioBitsPerSecond:32000});
   rec.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
   rec.onstop=()=>saveSegment(new Blob(parts,{type:(rec.mimeType||mime||'video/webm').split(';')[0]}),began);
   rec.start(1000);segStart=Date.now();return rec;
@@ -274,13 +293,13 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
  function startRecording(){
   if(!media)return;
   if(!window.MediaRecorder){showCameraMessage('MediaRecorder is not supported in this browser.');return}
-  try{recorder=newSegment();recording=true;startedAt=Date.now();$('recStatus').textContent='Recording';setDot('recDot',true);$('startRec').disabled=true;$('stopRec').disabled=false;
+  try{startStampStream();recorder=newSegment();recording=true;startedAt=Date.now();$('recStatus').textContent='Recording';setDot('recDot',true);$('startRec').disabled=true;$('stopRec').disabled=false;
    timer=setInterval(()=>{$('duration').textContent=fmt(Math.floor((Date.now()-startedAt)/1000));
     if(Date.now()-segStart>=SEGMENT_MS){const old=recorder;try{recorder=newSegment();if(old.state!=='inactive')old.stop()}catch(e){showCameraMessage('Could not start the next file: '+e.message)}}},500);
    keepAwake();showCameraMessage('Recording. A file is saved every 5 minutes. Keep this tab open and on screen.')}
   catch(e){showCameraMessage('Recording failed: '+e.message)}
  }
- function stopRecording(){recording=false;clearInterval(timer);if(recorder&&recorder.state!=='inactive')recorder.stop();wakeLock?.release().catch(()=>{});wakeLock=null;$('recStatus').textContent='Stopped';setDot('recDot',false);$('startRec').disabled=!media;$('stopRec').disabled=true}
+ function stopRecording(){recording=false;clearInterval(timer);if(recorder&&recorder.state!=='inactive')recorder.stop();setTimeout(stopStampStream,300);wakeLock?.release().catch(()=>{});wakeLock=null;$('recStatus').textContent='Stopped';setDot('recDot',false);$('startRec').disabled=!media;$('stopRec').disabled=true}
  function loadDrive(){try{const p=JSON.parse(localStorage.getItem('usbCamDrive')||'{}');if(p.url)$('driveUrl').value=p.url;if(p.key)$('driveKey').value=p.key;if('save' in p)$('autoSave').checked=p.save}catch(e){}}
  function storeDrive(){try{localStorage.setItem('usbCamDrive',JSON.stringify({url:$('driveUrl').value.trim(),key:$('driveKey').value,save:$('autoSave').checked}))}catch(e){}}
  ['driveUrl','driveKey','autoSave'].forEach(id=>$(id).addEventListener('change',storeDrive));
@@ -382,7 +401,7 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
  // The current camera picture as a JPEG, or null when the camera is off.
  function snapshot(){
   const v=$('cameraVideo');if(!media||!v.videoWidth)return Promise.resolve(null);
-  const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+  const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;const cx=c.getContext('2d');cx.drawImage(v,0,0);drawStamp(cx,c.width,c.height);
   return new Promise(done=>c.toBlob(done,'image/jpeg',0.8));
  }
  // Sends the picture with the text; falls back to text alone if the picture fails.
@@ -506,6 +525,7 @@ footer{text-align:center;color:#7a8a9b;font-size:12px;padding:8px}
  try{if(localStorage.getItem('rakibCamAutoLive')==='0')$('autoLive').checked=false}catch(e){}
  $('autoLive').addEventListener('change',()=>{try{localStorage.setItem('rakibCamAutoLive',$('autoLive').checked?'1':'0')}catch(e){}if(!$('autoLive').checked)stopLiveAuto();else if(media)startLiveAuto()});
  window.__liveHook=on=>{if(on&&$('autoLive')&&$('autoLive').checked)setTimeout(startLiveAuto,2000);if(!on)stopLiveAuto()};
+ setInterval(()=>{const c=$('liveClock');if(c){c.style.display=media?'block':'none';c.textContent=stampText()}},500);
  setupLive();loadProfile();loadDrive();setCameraActive(false);paintModes();setDot('recDot',false);setDot('netDot',false);
  // Simple main page: camera, two mode buttons and status only. Everything else is in Settings.
  $('netDot').closest('.stat').style.display='none';
